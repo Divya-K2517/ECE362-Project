@@ -1,0 +1,3 @@
+[submodule "pico-infonesPlus"]
+	path = pico-infonesPlus
+	url = https://github.com/PicoPlus-devel/pico-infonesPlus.git
