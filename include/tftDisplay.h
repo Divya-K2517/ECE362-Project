@@ -74,3 +74,6 @@ void tft_set_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1);
 void tft_fill(uint16_t color);
 void tft_color_bars(void);
  
+
+//testing functions
+void test_tftDisplay();

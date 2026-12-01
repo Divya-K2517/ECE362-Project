@@ -271,3 +271,34 @@ void tft_color_bars(void) {
     }
     end_window();
 }
+
+void test_tftDisplay() {
+    
+    tft_init();
+    uint32_t t0 = time_us_32(); int n = 0;
+
+    //draw a gradient with a 1 pixel white outline and red stripes that move across the screen
+    for (uint32_t f = 0; ; f++) { //for each frame
+        tft_begin_frame();
+
+        //for each horizontal line of the fram
+        for (int y = 0; y < TFT_FRAME_H; y++) {
+            //accquire a buffer(which is a pointer to a 320 pixel line) to fill with pixel data
+            uint16_t *l = tft_acquire_line(); 
+            //for each pixel in the line
+            for (int x = 0; x < TFT_FRAME_W; x++) {
+                //if we are on the edge of the frame, make it white
+                if (x == 0 || x == TFT_FRAME_W-1 || y == 0 || y == TFT_FRAME_H-1) {
+                    l[x] = 0xFFFF;                         // 1 px white outline
+                } else if (((x - f*2) & 0x3F) < 4) { //if the pixel is within 4 pixels of the moving red stripe, make it red
+                    l[x] = 0xF800;                         // moving red stripes
+                } else { //otherwise, make it a gradient based on the x and y coordinates
+                    //tft_rgb565 converts 8bit to 16 bit RGB565 format
+                    l[x] = tft_rgb565(x, y, 128);          // gradient
+                }
+            }
+            tft_push_line(l); //queue the line for DMA transfer
+        }
+        tft_end_frame();
+    }
+}
