@@ -24,6 +24,28 @@
 static inline void cs_low(void)  { gpio_put(TFT_CS, 0); }
 static inline void cs_high(void) { gpio_put(TFT_CS, 1); }
 
+static int dma_chan = -1;               //claimed in tft_init
+static dma_channel_config dma_cfg;      //16-bit, read increments, paced by SPI TX
+
+//two scanline buffers, DMA reads one while the CPU fills the other.
+static uint16_t linebuf[2][TFT_W];
+static int cur_buf = 0;                 //index of the buffer that is safe to write
+
+//block until the DMA channel has handed every word to the SPI FIFO
+static inline void dma_wait(void) {
+    if (dma_chan >= 0) { //is dma_chan >= 0, then it is valid
+        dma_channel_wait_for_finish_blocking(dma_chan);
+    }
+}
+
+//block until the DMA is done AND the SPI shift register has finished the last bit
+static inline void spi_drain(void) {
+    dma_wait(); 
+    while (spi_is_busy(TFT_SPI)) {
+        //while spi is busy, do nothing (wait for the SPI to finish sending data)
+        tight_loop_contents();
+    }
+}
 
 static void write_cmd(uint8_t cmd) {
     //will write a command to the tft display
@@ -49,7 +71,31 @@ static void write_data(const uint8_t *data, size_t len) {
 static void cmd_with_data(uint8_t cmd, const uint8_t *data, size_t len) {
     //will write a command followed by data to the tft display
     write_cmd(cmd);
-    if (len) write_data(data, len);
+    if (len) {
+        write_data(data, len);
+    }
+}
+
+//start a DMA transfer of n 16-bit pixels
+//waits first for the previous transfer, so the SPI FIFO is never overrun and
+//the stream stays gapless (the FIFO still holds data while we set up the next
+//transfer, so there is no pause between lines on the wire)
+static void dma_send_pixels(const uint16_t *px, size_t n) {
+    dma_wait(); //wait for channel to finish previous transfer
+    dma_channel_configure(dma_chan, &dma_cfg,
+                          &spi_get_hw(TFT_SPI)->dr, //write address: SPI data register
+                          px,                       //read address: the pixels
+                          n,                        //number of 16-bit transfers
+                          true);                    //start now
+}
+
+//switch the SPI between 8-bit (commands) and 16-bit (pixels) frames.
+//the SPI must be idle first, otherwise the last byte could be cut off.
+static void spi_to_8bit(void)  { 
+    spi_set_format(TFT_SPI, 8,  SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST); 
+}
+static void spi_to_16bit(void) { 
+    spi_set_format(TFT_SPI, 16, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST); 
 }
 
 void tft_init(void) {
@@ -71,7 +117,16 @@ void tft_init(void) {
     gpio_put(TFT_CS, 1);
     gpio_put(TFT_DC, 0);
     gpio_put(TFT_RST, 1);
-    
+
+    //claim a free DMA channel (does not collide with channels other code claims)
+    //and set up its fixed configuration. only the addresses/count change per line.
+    dma_chan = dma_claim_unused_channel(true);
+    dma_cfg = dma_channel_get_default_config(dma_chan);
+    channel_config_set_transfer_data_size(&dma_cfg, DMA_SIZE_16); //one pixel per transfer
+    channel_config_set_read_increment(&dma_cfg, true);            //walk through the line buffer
+    channel_config_set_write_increment(&dma_cfg, false);          //always write to SPI DR
+    channel_config_set_dreq(&dma_cfg, spi_get_dreq(TFT_SPI, true)); //paced by SPI TX FIFO
+
     //reset the tft display by pulling the reset pin low for 20 ms, then high for 150 ms
     //reset pin is active low
     gpio_put(TFT_RST, 0); 
@@ -101,6 +156,33 @@ void tft_init(void) {
     //0x29 is the command to turn on the display (section 8.2.19)
     write_cmd(0x29); 
     sleep_ms(20);
+
+    tft_fill(0x0000); //fill screen with black
+}
+
+
+//sets the address window for the tft display, which is the area of the screen that will be updated when writing pixel data
+//ex. if you want to fill the entire screen with a color, you would set the window to (0, 0, TFT_W-1, TFT_H-1)
+
+static void begin_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
+    uint8_t col[4] = { x0 >> 8, x0 & 0xFF, x1 >> 8, x1 & 0xFF };
+    uint8_t row[4] = { y0 >> 8, y0 & 0xFF, y1 >> 8, y1 & 0xFF };
+
+    cmd_with_data(0x2A, col, 4); //column address set
+    cmd_with_data(0x2B, row, 4); //row (page) address set
+    write_cmd(0x2C);             //memory write: pixel data follows
+
+    //pixel data from here on: DC high, CS held low for the whole frame
+    gpio_put(TFT_DC, 1);
+    spi_to_16bit();
+    cs_low();
+}
+
+//finishes a pixel stream: wait for the last bit to leave, release CS, go back to 8-bit
+static void end_window(void) {
+    spi_drain();
+    cs_high();
+    spi_to_8bit();
 }
 
 void tft_set_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
@@ -119,6 +201,35 @@ void tft_set_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
     write_cmd(0x2C);  //0x2C is the command to write to RAM (start writing pixel data to the display)
 }
 
+void tft_begin_frame(void) {
+    //set the window ONCE per frame: 256x240, centered 
+    //panel auto-wraps to the next row, so we just stream 240 lines back to back.
+    cur_buf = 0; //the buffer that is safe to write to is the first buffer (index 0)
+    begin_window(TFT_FRAME_X0, 0, TFT_FRAME_X0 + TFT_FRAME_W - 1, TFT_FRAME_H - 1);
+}
+
+uint16_t *tft_acquire_line(void) {
+    //the buffer not being read by the DMA. tft_push_line flips cur_buf, and it
+    //always waits for the previous transfer first, so the other buffer's
+    //transfer has already completed by the time it comes back here
+    return linebuf[cur_buf];
+}
+
+void tft_push_line(const uint16_t *px) {
+    //queue one 256 pixel line
+    //the DMA sends it in the background while the caller renders the next line
+    //if px is one of our buffers (from tft_acquire_line), flip to the other one
+    dma_send_pixels(px, TFT_FRAME_W);
+    if (px == linebuf[cur_buf]) {
+        cur_buf ^= 1;
+    }
+}
+
+void tft_end_frame(void) {
+    //wait for the last line to be fully shifted out, then deselect the panel
+    end_window();
+}
+
 static void send_lines(const uint8_t *line, size_t line_bytes, int lines) {
     //will send a number of lines of pixel data to the tft display
     gpio_put(TFT_DC, 1); //set the data/command pin high to indicate that we are sending data (pixel data)
@@ -132,14 +243,17 @@ static void send_lines(const uint8_t *line, size_t line_bytes, int lines) {
 
 void tft_fill(uint16_t color) {
     //fill the entire tft display with a single color  
-    static uint8_t line[TFT_W * 2];
+    uint16_t *line = linebuf[0]; 
+
+    //for each pixel in the line buffer, set it to the color we want to fill the screen with
     for (int x = 0; x < TFT_W; x++) {
-        //convert the 16-bit color to two 8-bit values and store them in the line buffer
-        line[2 * x]     = color >> 8;
-        line[2 * x + 1] = color & 0xFF;
+        line[x] = color;
     }
-    tft_set_window(0, 0, TFT_W - 1, TFT_H - 1);
-    send_lines(line, sizeof(line), TFT_H);
+    begin_window(0, 0, TFT_W - 1, TFT_H - 1);
+    for (int y = 0; y < TFT_H; y++) {
+        dma_send_pixels(line, TFT_W);
+    }
+    end_window();
 }
 
 void tft_color_bars(void) {
@@ -147,12 +261,13 @@ void tft_color_bars(void) {
     static const uint16_t colors[8] = {
         0xFFFF, 0xFFE0, 0x07FF, 0x07E0, 0xF81F, 0xF800, 0x001F, 0x0000
     };  // white, yellow, cyan, green, magenta, red, blue, black
-    static uint8_t line[TFT_W * 2];
+    uint16_t *line = linebuf[0];
     for (int x = 0; x < TFT_W; x++) {
-        uint16_t c = colors[x / (TFT_W / 8)];
-        line[2 * x]     = c >> 8;
-        line[2 * x + 1] = c & 0xFF;
+        line[x] = colors[x / (TFT_W / 8)];
     }
-    tft_set_window(0, 0, TFT_W - 1, TFT_H - 1);
-    send_lines(line, sizeof(line), TFT_H);
+    begin_window(0, 0, TFT_W - 1, TFT_H - 1);
+    for (int y = 0; y < TFT_H; y++) {
+        dma_send_pixels(line, TFT_W);
+    }
+    end_window();
 }
