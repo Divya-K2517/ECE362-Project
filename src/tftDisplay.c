@@ -29,7 +29,7 @@ static dma_channel_config dma_cfg;      //16-bit, read increments, paced by SPI 
 
 //two scanline buffers, DMA reads one while the CPU fills the other.
 static uint16_t linebuf[2][TFT_W];
-static int cur_buf = 0;                 //index of the buffer that is safe to write
+static int cur_buf = 0; //index of the buffer that is safe to write
 
 //block until the DMA channel has handed every word to the SPI FIFO
 static inline void dma_wait(void) {
@@ -163,7 +163,6 @@ void tft_init(void) {
 
 //sets the address window for the tft display, which is the area of the screen that will be updated when writing pixel data
 //ex. if you want to fill the entire screen with a color, you would set the window to (0, 0, TFT_W-1, TFT_H-1)
-
 static void begin_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
     uint8_t col[4] = { x0 >> 8, x0 & 0xFF, x1 >> 8, x1 & 0xFF };
     uint8_t row[4] = { y0 >> 8, y0 & 0xFF, y1 >> 8, y1 & 0xFF };
@@ -228,6 +227,19 @@ void tft_push_line(const uint16_t *px) {
 void tft_end_frame(void) {
     //wait for the last line to be fully shifted out, then deselect the panel
     end_window();
+}
+
+void tft_show_frame(const uint16_t fb[TFT_FRAME_H][TFT_FRAME_W]) {
+    //set the window once, then stream each row of the framebuffer via DMA
+    tft_begin_frame();
+    for (int y = 0; y < TFT_FRAME_H; y++) {
+        uint16_t *line = tft_acquire_line();
+        for (int x = 0; x < TFT_FRAME_W; x++) {
+            line[x] = fb[y][x];
+        }
+        tft_push_line(line);
+    }
+    tft_end_frame();
 }
 
 static void send_lines(const uint8_t *line, size_t line_bytes, int lines) {

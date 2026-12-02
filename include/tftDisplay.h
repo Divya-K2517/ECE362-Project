@@ -69,6 +69,10 @@ uint16_t *tft_acquire_line(void);            //returns a free TFT_W-pixel buffer
 void      tft_push_line(const uint16_t *px); //queue TFT_FRAME_W pixels via DMA
 void      tft_end_frame(void);               //wait for DMA + SPI, CS high
 
+//blit a full TFT_FRAME_H x TFT_FRAME_W RGB565 framebuffer to the panel
+//(sets the window once, then streams each row via DMA)
+void tft_show_frame(const uint16_t fb[TFT_FRAME_H][TFT_FRAME_W]);
+
 //to send a single pixel to the TFT display, call tft_set_window() to set the address window, then call write_data() to send the pixel data
 void tft_set_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1);
 void tft_fill(uint16_t color);

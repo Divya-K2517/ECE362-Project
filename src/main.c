@@ -1,10 +1,14 @@
 #include "pico/stdlib.h"
+#include <stdio.h>
 #include "tftDisplay.h"
+#include "infones_api.h"
 
 void init_uart(void);
 void init_uart_irq(void);
 void init_sdcard_io(void);
 void command_shell(void);
+
+extern void infones_run(void);
 
 
 
@@ -13,8 +17,12 @@ int main() {
     init_uart_irq();
     init_sdcard_io();
 
-    test_tftDisplay();
-    command_shell();
+    tft_init();
+    if (infones_load_rom("0:/game.nes") != 0) {
+        printf("Failed to load ROM\n");
+    } else {
+        infones_run();
+    }
 
     while (true) { //keep the program running to maintain the display
         tight_loop_contents();
