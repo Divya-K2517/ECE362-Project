@@ -103,7 +103,8 @@ struct commands_t cmds[] = {
         { "mount", mount },
         { "pwd", pwd },
         { "rm", rm },
-        { "restart", restart }
+        { "restart", restart },
+        { "load", load_rom_command }
 };
 
 // This function inserts a string into the input buffer and echoes it to the UART

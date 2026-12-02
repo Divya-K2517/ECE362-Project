@@ -75,7 +75,8 @@ int InfoNES_GetSoundBufferSize(void) {
 }
 
 void InfoNES_SoundOutput(int samples, BYTE *wave1, BYTE *wave2, BYTE *wave3,
-                         BYTE *wave4, BYTE *wave5) {
+                         BYTE *wave4, BYTE *wave5, BYTE *wave6) {
+    (void)wave6;
     uint8_t mixed[128];
 
     while (samples > 0) {

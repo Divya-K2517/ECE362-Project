@@ -5,6 +5,7 @@
 #include <string.h>
 #include "sdcard.h"
 #include "hardware/watchdog.h"  
+#include "infones_api.h"
 
 FATFS fs_storage; // Global file system object
 const char *month_name[] = {
@@ -401,4 +402,18 @@ void restart(int argc, char *argv[])
     printf("Restarting microcontroller...\n\n\n");
     sleep_ms(100); // wait for message to be sent
     watchdog_reboot(0, 0, 0);
+}
+
+void load_rom_command(int argc, char *argv[])
+{
+    if (argc != 2) {
+        printf("load <file.nes>\n");
+        return;
+    }
+
+    if (infones_load_rom(argv[1]) == 0) {
+        printf("ROM loaded and InfoNES reset: %s\n", argv[1]);
+    } else {
+        printf("Failed to load ROM: %s\n", argv[1]);
+    }
 }

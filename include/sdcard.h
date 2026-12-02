@@ -14,5 +14,6 @@ void cat(int argc, char *argv[]);
 void append(int argc, char *argv[]);
 void date(int argc, char *argv[]);
 void restart(int argc, char *argv[]);
+void load_rom_command(int argc, char *argv[]);
 
 #endif
