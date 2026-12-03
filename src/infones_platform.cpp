@@ -7,6 +7,7 @@
 
 extern "C" {
 #include "tftDisplay.h"
+#include "input.h"
 }
 
 #include <cstdio>
@@ -79,9 +80,15 @@ int InfoNES_Menu()
 // Stub: no gamepads connected; return empty state
 void InfoNES_PadState(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem)
 {
-    if (pdwPad1) *pdwPad1 = 0;
-    if (pdwPad2) *pdwPad2 = 0;
-    if (pdwSystem) *pdwSystem = 0;
+    if (pdwPad1 != nullptr) {
+        *pdwPad1 = static_cast<DWORD>(input_read());
+    }
+    if (pdwPad2 != nullptr) {
+        *pdwPad2 = 0;
+    }
+    if (pdwSystem != nullptr) {
+        *pdwSystem = 0;
+    }
 }
 
 static bool read_exact(FIL *file, void *buffer, UINT length)

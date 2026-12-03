@@ -4,6 +4,12 @@
 
 #define INPUT_CHANNELS 4
 
+// buttons currently are defined as:
+// 40: bits 0-1 are A, B
+// 41: bits 2-3 are Select, Start
+// 42: bits 4-5 are Up, Down
+// 43: bits 6-7 are Left, Right
+
 static const uint8_t input_gpio[INPUT_CHANNELS] = {40, 41, 42, 43};
 
 static const uint16_t threshold_none = 3000;
@@ -46,7 +52,7 @@ uint8_t input_read(void)
         uint8_t state = classify_input(sample);
 
         //temp test
-        printf("ADC%d GPIO%d: raw=%u state=%u\n", channel, input_gpio[channel], sample, state);
+        // printf("ADC%d GPIO%d: raw=%u state=%u\n", channel, input_gpio[channel], sample, state);
 
         if (state & 1) {
             buttons |= 1u << (channel * 2);
