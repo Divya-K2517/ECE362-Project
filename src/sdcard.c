@@ -7,6 +7,8 @@
 #include "hardware/watchdog.h"  
 #include "infones_api.h"
 
+extern void infones_run(void);
+
 FATFS fs_storage; // Global file system object
 const char *month_name[] = {
     [1] = "Jan",
@@ -413,6 +415,8 @@ void load_rom_command(int argc, char *argv[])
 
     if (infones_load_rom(argv[1]) == 0) {
         printf("ROM loaded and InfoNES reset: %s\n", argv[1]);
+        printf("Starting emulator...");
+        infones_run();
     } else {
         printf("Failed to load ROM: %s\n", argv[1]);
     }
