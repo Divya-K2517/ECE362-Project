@@ -3,6 +3,7 @@
 #include "tftDisplay.h"
 #include "infones_api.h"
 #include "input.h"
+#include "eeprom.h"
 
 void init_uart(void);
 void init_uart_irq(void);
@@ -17,7 +18,9 @@ int main() {
     init_uart();
     init_uart_irq();
     init_sdcard_io();
-    input_init();
+    input_init();    
+    // init_i2c();
+
     tft_init();
 
     if (infones_load_rom("0:/game.nes") != 0) {
@@ -27,6 +30,11 @@ int main() {
     }
 
     command_shell(); //needed for command usage
+
+    // eeprom_write(0x20, "Hello, EEPROM!", 14);
+    // char data[32];
+    // eeprom_read(0x20, data, 32);
+    // printf("Data read from EEPROM: %s\n", data);
 
     while (true) { //keep the program running to maintain the display
         tight_loop_contents();
