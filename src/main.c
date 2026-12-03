@@ -24,6 +24,8 @@ int main() {
         infones_run();
     }
 
+    command_shell(); //needed for command usage
+
     while (true) { //keep the program running to maintain the display
         tight_loop_contents();
     }
