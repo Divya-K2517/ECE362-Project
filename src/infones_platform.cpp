@@ -8,6 +8,8 @@
 extern "C" {
 #include "tftDisplay.h"
 #include "input.h"
+#include "audio.h"
+#include "eeprom.h"
 }
 
 #include <cstdio>
@@ -77,11 +79,41 @@ int InfoNES_Menu()
     return 0;
 }
 
+static uint8_t handle_volume_combo(uint8_t buttons)
+{
+    //will handle the volume up/down combo when select is held down
+    uint8_t btn_select = 1u << 2; //100
+    uint8_t btn_up = 1u << 4; //10000
+    uint8_t btn_down = 1u << 5; // 100000
+
+    static uint8_t prev = 0;
+    static bool dirty = false; // volume changed but not saved yet
+    uint8_t pressed = buttons & ~prev; //buttons that are newly pressed, not pressed before
+    prev = buttons; //update prev
+
+    if (buttons & btn_select) {
+        uint8_t v = get_volume(); //get the current volume
+        if ((pressed & btn_up) && v < AUDIO_MAX_VOLUME) {
+            set_volume(v + 1);
+            dirty = true;
+        }
+        if ((pressed & btn_down) && v > 0) {
+            set_volume(v - 1);
+            dirty = true;
+        }
+        buttons &= ~(btn_up | btn_down); // hide from the game
+    } else if (dirty) { //we have a new volume setting and select is released, so save it to eeprom
+        save_volume();  //saves to eeprom                
+        dirty = false;
+    }
+    return buttons;
+}
+
 // Stub: no gamepads connected; return empty state
 void InfoNES_PadState(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem)
 {
     if (pdwPad1 != nullptr) {
-        *pdwPad1 = static_cast<DWORD>(input_read());
+        *pdwPad1 = static_cast<DWORD>(handle_volume_combo(input_read()));
     }
     if (pdwPad2 != nullptr) {
         *pdwPad2 = 0;
