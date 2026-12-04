@@ -14,7 +14,7 @@
 //https://ece362-purdue.github.io/proton-labs/assets/kit-components/ILI9341_Datasheet.pdf
 
 
-#define TFT_BAUD (10 * 1000 * 1000) 
+#define TFT_BAUD (60 * 1000 * 1000) 
 //baud rate for the SPI peripheral, 10 MHz
 //baud rate is the speed at which data is snt over SPI bus
 

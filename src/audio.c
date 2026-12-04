@@ -25,7 +25,7 @@ volatile uint32_t audio_tail = 0;
 uint audio_slice;           //pwm slice of AUDIO_PIN
 uint audio_chan;            //pwm channel of AUDIO_PIN (A or B)
 uint32_t audio_rate = 0;    //sample rate in Hz
-volatile uint8_t volume = 10;
+volatile uint8_t volume = 50;
 uint16_t last_sample = 0;   //last sample played, repeated if the buffer runs out (avoids pops)
 int audio_enabled = 0;
 

@@ -27,10 +27,12 @@ uint8_t input_read(void)
     for (int channel = 0; channel < INPUT_CHANNELS; channel++) {
         uint8_t state = gpio_get(input_gpio[channel]);
 
-        if (state) {
+        if (!state) {
             buttons |= 1u << (channel);
         }
     }
+
+    
 
     return buttons;
 }

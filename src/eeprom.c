@@ -1,9 +1,12 @@
 #include "eeprom.h"
+#include "audio.h"
 
 //////////////////////////////////////////////////////////////////////////////
 
 #define I2C_SDA 4
 #define I2C_SCL 5
+#define EEPROM_INADDR 0x000
+#define DEFAULT_V 50;
 
 #if (I2C_SDA == 0) || (I2C_SCL == 0)
 #error "Error: Set your I2C_SDA and I2C_SCL pins at the top of main.c."
@@ -94,6 +97,24 @@ void eeprom_read(uint16_t loc, char data[], uint8_t len) {
     }
 
     printf("EEPROM read successful\n");
+}
+
+void save_volume(void){
+    uint8_t volume = get_volume();
+    eeprom_write(EEPROM_INADDR, (const char *)&volume, 1);
+    printf("Save volume: %u\r\n", (unsigned)volume);
+}
+
+void restore_volume(void){
+    uint8_t volume = 0xFF;
+    eeprom_read(EEPROM_INADDR, (char *)&volume, 1);
+    if(volume > AUDIO_MAX_VOLUME){
+        printf("Invlaid stored value; Using Default\r\n");
+        volume = DEFAULT_V;
+    }
+    set_volume(volume);
+
+    printf("Stored volume: %u\r\n", (unsigned)volume);
 }
 
 //////////////////////////////////////////////////////////////////////////////
