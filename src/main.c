@@ -27,7 +27,7 @@ int main() {
     set_volume(5);
     save_volume();
 
-    set_volume(12);
+    //set_volume(12);
     printf("Current volume: %u\r\n", (unsigned)get_volume());
 
     restore_volume();

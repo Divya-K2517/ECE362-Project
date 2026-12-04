@@ -82,6 +82,7 @@ int InfoNES_Menu()
 static uint8_t handle_volume_combo(uint8_t buttons)
 {
     //will handle the volume up/down combo when select is held down
+    //hold down select then press up or down then release select
     uint8_t btn_select = 1u << 2; //100
     uint8_t btn_up = 1u << 4; //10000
     uint8_t btn_down = 1u << 5; // 100000
@@ -113,6 +114,7 @@ static uint8_t handle_volume_combo(uint8_t buttons)
 void InfoNES_PadState(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem)
 {
     if (pdwPad1 != nullptr) {
+        //handle volume up/down combo when select is held down, and return the rest of the buttons to the game
         *pdwPad1 = static_cast<DWORD>(handle_volume_combo(input_read()));
     }
     if (pdwPad2 != nullptr) {
